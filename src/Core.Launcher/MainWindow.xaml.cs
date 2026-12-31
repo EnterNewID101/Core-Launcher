@@ -91,6 +91,38 @@ public partial class MainWindow : Window
         e.Handled |= Cover.Keeps(e.Key);
     }
 
+    private async void OnOpenEnhancedWorkshop(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button button) return;
+        var url = EnhancedWorkshop.Url(_model.Host.Backend.LocalEndpoint);
+        if (url is null)
+        {
+            MessageBox.Show(this, "Start your local backend first. The workshop is not available on remote backends.", "Enhanced workshop");
+            return;
+        }
+        button.IsEnabled = false;
+        try
+        {
+            if (!await EnhancedWorkshop.IsAvailableAsync(url))
+            {
+                MessageBox.Show(this, "This local backend does not expose Enhanced workshop API v1. Check that the companion backend update is installed and running.", "Enhanced workshop");
+                return;
+            }
+            // Do not open a stale endpoint if the backend was switched while probing.
+            if (url != EnhancedWorkshop.Url(_model.Host.Backend.LocalEndpoint)) return;
+            Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Win32Exception)
+        {
+            MessageBox.Show(this, "Windows could not open the workshop in your default browser.", "Enhanced workshop");
+        }
+        catch (InvalidOperationException)
+        {
+            MessageBox.Show(this, "The workshop could not be opened.", "Enhanced workshop");
+        }
+        finally { button.IsEnabled = true; }
+    }
+
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void OnMaximize(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
