@@ -1,0 +1,74 @@
+name: Enhanced full launcher preview
+
+on:
+  push:
+    branches: [enhanced/full-launcher-preview]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/enhanced/full-launcher-preview' || github.head_ref == 'enhanced/full-launcher-preview'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify no bundled game media
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path src/Core.Launcher/Assets/Fortnite -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -match '^\.(mp3|wav|ogg|m4a|jpg|jpeg|png|webp)$' }
+          if ($files) { throw "Preview must not contain bundled game media" }
+          $project = Get-Content src/Core.Launcher/Core.Launcher.csproj -Raw
+          if ($project -match '<(Resource|EmbeddedResource) Include="Assets\\Fortnite') {
+            throw "Preview must not embed game media"
+          }
+      - name: Run full Windows test suite
+        run: dotnet test --solution Core-Launcher.slnx -c Release
+      - name: Publish full launcher and server host
+        shell: pwsh
+        run: |
+          dotnet publish src/Core.Launcher -c Release -o artifacts/launcher -p:Version=1.5.0
+          if ($LASTEXITCODE -ne 0) { throw "Launcher publish failed" }
+          dotnet publish src/Core.Server.Cli -c Release -o artifacts/server -p:Version=1.5.0
+          if ($LASTEXITCODE -ne 0) { throw "Server host publish failed" }
+          New-Item -ItemType Directory -Force artifacts/preview | Out-Null
+          Copy-Item artifacts/launcher/CoreLauncher.exe artifacts/preview/
+          Copy-Item artifacts/server/CoreServerHost.exe artifacts/preview/
+          Get-ChildItem artifacts/preview/*.exe | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+          } | Set-Content artifacts/preview/SHA256SUMS.txt
+      - name: Upload Windows test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreLauncher-Enhanced-v1.5-Windows-x64
+          path: artifacts/preview/
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    if: github.repository == 'EnterNewID101/Core-Launcher' && github.ref == 'refs/heads/enhanced/full-launcher-preview' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CoreLauncher-Enhanced-v1.5-Windows-x64
+          path: artifacts/preview
+      - name: Publish test-only prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $tag = 'v1.5.0-enhanced-preview.1'
+          gh release create $tag --repo $env:GH_REPO --target $env:GITHUB_SHA --prerelease --title "Core Launcher Enhanced v1.5 Preview" --notes "Full Windows launcher and server host, compiled only after the test suite passed. Includes the Workshop entry; requires the compatible Core-Backend update. No bundled Fortnite background pictures or music. Not a stable release." artifacts/preview/CoreLauncher.exe artifacts/preview/CoreServerHost.exe artifacts/preview/SHA256SUMS.txt
+          if ($LASTEXITCODE -ne 0) { throw "Prerelease creation failed" }

@@ -22,7 +22,13 @@ public static class Pictures
     {
         try
         {
-            using var stream = Application.GetResourceStream(new Uri($"/CoreLauncher;component/{Folder}{name}", UriKind.Relative)).Stream;
+            var resource = Application.GetResourceStream(new Uri($"/CoreLauncher;component/{Folder}{name}", UriKind.Relative));
+            if (resource is null)
+            {
+                return null;
+            }
+
+            using var stream = resource.Stream;
             var picture = new BitmapImage();
             picture.BeginInit();
             picture.CacheOption = BitmapCacheOption.OnLoad;

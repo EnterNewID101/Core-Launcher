@@ -155,11 +155,11 @@ public sealed class BackdropTests
     });
 
     [Fact]
-    public void ThePicturesInsideTheExeAllOpen()
+    public void PreviewHasNoBundledGamePictures() => OnUi(() =>
     {
-        Assert.True(Pictures.Names.Count >= 5);
-        Assert.All(Pictures.Names, name => Assert.Matches(@"^background.*\.(jpg|png)$", name));
-    }
+        Assert.Empty(Pictures.Names);
+        Assert.Null(Pictures.Load("overlay.png", 0));
+    });
 
     private static Backdrop Make(LookStore look, AppActivity activity, FakeClock clock, int seed) => new(look, activity, clock, Names,
         (_, _) =>
