@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using Core.Launcher.Hosting.Settings;
 
 namespace Core.Launcher.Tests;
@@ -363,7 +362,7 @@ public sealed class JukeboxTests : IDisposable
     }
 
     [Fact]
-    public async Task EveryTrackInsideTheExeUnpacksAndTheOwnFolderJoinsIn()
+    public async Task PreviewHasNoBundledMusicButLocalOwnFolderStillWorks()
     {
         var own = _folder.Combine("Music");
         Directory.CreateDirectory(own);
@@ -372,49 +371,13 @@ public sealed class JukeboxTests : IDisposable
         var ownToo = false;
         var tracks = new Tracks(_folder.Combine("Cache"), own, () => ownToo, Assert.Fail);
 
-        Assert.True(tracks.Names().Count >= 3);
-        Assert.DoesNotContain(tracks.Party, tracks.Names());
-        foreach (var name in tracks.Names().Append(tracks.Party!))
-        {
-            Assert.True(new FileInfo((await tracks.FileAsync(name))!).Length > 100_000);
-        }
+        Assert.Empty(tracks.Names());
+        Assert.Null(tracks.Party);
+        Assert.Null(await tracks.FileAsync("track3.mp3"));
 
         ownToo = true;
         var mine = Assert.Single(tracks.Names(), Path.IsPathRooted);
         Assert.Equal(mine, await tracks.FileAsync(mine));
-    }
-
-    /// <summary>Windows' own player on a real track, muted by volume 0: it opens, knows its length and moves on.</summary>
-    [Fact]
-    public async Task WindowsPlaysTheUnpackedTrack()
-    {
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("CORE_MEDIA_TESTS") == "1", "CORE_MEDIA_TESTS isn't set");
-        var file = await new Tracks(_folder.Combine("Cache"), "", () => false, Assert.Fail).FileAsync("track3.mp3");
-        TimeSpan? length = null;
-        TimeSpan position = default;
-        string? failed = null;
-        var ui = new Thread(() =>
-        {
-            var frame = new DispatcherFrame();
-            var sound = new MediaSound();
-            sound.Opened += () => length = sound.Length;
-            sound.Failed += reason => failed = reason;
-            sound.Open(file!);
-            sound.Play();
-            _ = new UiClock().After(TimeSpan.FromSeconds(3), () =>
-            {
-                position = sound.Position;
-                sound.Close();
-                frame.Continue = false;
-            });
-            Dispatcher.PushFrame(frame);
-        });
-        ui.SetApartmentState(ApartmentState.STA);
-        ui.Start();
-        ui.Join();
-        Assert.Null(failed);
-        Assert.InRange(length!.Value.TotalSeconds, 56, 59);
-        Assert.InRange(position.TotalSeconds, 0.5, 3.5);
     }
 
     private sealed class FakeTracks : ITracks
