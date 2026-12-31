@@ -55,6 +55,7 @@
                         </Button>
                         <Button Style="{StaticResource NavLink}" Tag="Admin" Content="Admin panel" Command="{Binding OpenAdminPanelCommand}" local:Spot.Tour="admin"
                                 IsEnabled="{Binding CanOpenAdminPanel}" ToolTip="{Binding AdminPanelHint}" ToolTipService.ShowOnDisabled="True" />
+                        <Button Style="{StaticResource NavLink}" Tag="Islands" Content="Workshop" Click="OnOpenEnhancedWorkshop" ToolTip="Open the local content workshop and its diagnostics" />
                         <Button Style="{StaticResource NavLink}" Tag="Discord" Content="Discord" Command="{Binding OpenLinkCommand}"
                                 CommandParameter="{x:Static local:MainViewModel.DiscordUrl}" ToolTip="Join the Core Discord" />
                         <Button Style="{StaticResource NavAction}" Tag="Bug" Content="Report a bug" Command="{Binding ReportBugCommand}" ToolTip="Tell us what is broken, or your idea" />
